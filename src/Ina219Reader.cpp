@@ -59,8 +59,7 @@ bool Ina219Reader::readRegister(uint8_t reg, uint16_t &value) {
   return true;
 }
 
-bool Ina219Reader::readMeasurements(float &busVoltageV, float &shuntVoltageMv, float &loadVoltageV,
-                                    float &currentMa) {
+bool Ina219Reader::readMeasurements(Ina219Measurement &measurement) {
   uint16_t rawShuntVoltage = 0;
   uint16_t rawBusVoltage = 0;
   uint16_t rawCurrent = 0;
@@ -75,46 +74,46 @@ bool Ina219Reader::readMeasurements(float &busVoltageV, float &shuntVoltageMv, f
   const int16_t signedShuntVoltage = static_cast<int16_t>(rawShuntVoltage);
   const int16_t signedCurrent = static_cast<int16_t>(rawCurrent);
 
-  shuntVoltageMv = signedShuntVoltage * 0.01f;
-  busVoltageV = static_cast<float>((rawBusVoltage >> 3) * 4) / 1000.0f;
-  currentMa = signedCurrent * 0.1f;
-  loadVoltageV = busVoltageV + (shuntVoltageMv / 1000.0f);
+  measurement.shuntVoltageMv = signedShuntVoltage * 0.01f;
+  measurement.busVoltageV = static_cast<float>((rawBusVoltage >> 3) * 4) / 1000.0f;
+  measurement.currentMa = signedCurrent * 0.1f;
+  measurement.loadVoltageV = measurement.busVoltageV + (measurement.shuntVoltageMv / 1000.0f);
   return true;
 }
 
-void Ina219Reader::loop() {
+void Ina219Reader::printMeasurement(const Ina219Measurement &measurement) {
+  Serial.print("INA219 Bus Voltage: ");
+  Serial.print(measurement.busVoltageV);
+  Serial.println(" V");
+
+  Serial.print("INA219 Shunt Voltage: ");
+  Serial.print(measurement.shuntVoltageMv);
+  Serial.println(" mV");
+
+  Serial.print("INA219 Load Voltage: ");
+  Serial.print(measurement.loadVoltageV);
+  Serial.println(" V");
+
+  Serial.print("INA219 Current: ");
+  Serial.print(measurement.currentMa);
+  Serial.println(" mA");
+  Serial.println();
+}
+
+bool Ina219Reader::sample(Ina219Measurement &measurement) {
   const unsigned long now = millis();
   if (lastReadAt_ != 0 && now - lastReadAt_ < INA219_READ_INTERVAL_MS) {
-    return;
+    return false;
   }
 
   lastReadAt_ = now;
 
-  float shuntVoltageMv = 0.0f;
-  float busVoltageV = 0.0f;
-  float currentMa = 0.0f;
-  float loadVoltageV = 0.0f;
-
-  if (!readMeasurements(busVoltageV, shuntVoltageMv, loadVoltageV, currentMa)) {
+  if (!readMeasurements(measurement)) {
     Serial.println("INA219 read failed.");
     Serial.println();
-    return;
+    return false;
   }
 
-  Serial.print("INA219 Bus Voltage: ");
-  Serial.print(busVoltageV);
-  Serial.println(" V");
-
-  Serial.print("INA219 Shunt Voltage: ");
-  Serial.print(shuntVoltageMv);
-  Serial.println(" mV");
-
-  Serial.print("INA219 Load Voltage: ");
-  Serial.print(loadVoltageV);
-  Serial.println(" V");
-
-  Serial.print("INA219 Current: ");
-  Serial.print(currentMa);
-  Serial.println(" mA");
-  Serial.println();
+  printMeasurement(measurement);
+  return true;
 }

@@ -6,17 +6,18 @@
 namespace {
 
 constexpr unsigned long MQTT_RETRY_DELAY_MS = 2000;
-constexpr unsigned long MQTT_PUBLISH_INTERVAL_MS = 5000;
+constexpr unsigned long MQTT_TEMPERATURE_PUBLISH_INTERVAL_MS = 5000;
 
 }  // namespace
 
 MqttPublisher::MqttPublisher(WiFiClient &wifiClient, const char *brokerHost, uint16_t brokerPort,
-                             const char *topic)
+                             const char *temperatureTopic, const char *ina219Topic)
     : mqttClient_(new PubSubClient(wifiClient)),
       brokerHost_(brokerHost),
       brokerPort_(brokerPort),
-      topic_(topic),
-      lastPublishAt_(0) {}
+      temperatureTopic_(temperatureTopic),
+      ina219Topic_(ina219Topic),
+      lastTemperaturePublishAt_(0) {}
 
 void MqttPublisher::begin() {
   mqttClient_->setServer(brokerHost_, brokerPort_);
@@ -60,13 +61,33 @@ void MqttPublisher::publishTemperature(float temperature) {
   char payload[16];
   dtostrf(temperature, 0, 1, payload);
 
-  if (mqttClient_->publish(topic_, payload)) {
+  if (mqttClient_->publish(temperatureTopic_, payload)) {
     Serial.print("Published to ");
-    Serial.print(topic_);
+    Serial.print(temperatureTopic_);
     Serial.print(": ");
     Serial.println(payload);
   } else {
-    Serial.println("MQTT publish failed.");
+    Serial.println("MQTT temperature publish failed.");
+  }
+}
+
+void MqttPublisher::publishIna219(const Ina219Measurement &measurement) {
+  if (!ensureConnected()) {
+    return;
+  }
+
+  char payload[160];
+  snprintf(payload, sizeof(payload),
+           "{\"bus_voltage_v\":%.3f,\"shunt_voltage_mv\":%.3f,\"load_voltage_v\":%.3f,\"current_ma\":%.3f}",
+           measurement.busVoltageV, measurement.shuntVoltageMv, measurement.loadVoltageV, measurement.currentMa);
+
+  if (mqttClient_->publish(ina219Topic_, payload)) {
+    Serial.print("Published to ");
+    Serial.print(ina219Topic_);
+    Serial.print(": ");
+    Serial.println(payload);
+  } else {
+    Serial.println("MQTT INA219 publish failed.");
   }
 }
 
@@ -78,8 +99,8 @@ void MqttPublisher::loop(float temperature) {
   mqttClient_->loop();
 
   const unsigned long now = millis();
-  if (lastPublishAt_ == 0 || now - lastPublishAt_ >= MQTT_PUBLISH_INTERVAL_MS) {
+  if (lastTemperaturePublishAt_ == 0 || now - lastTemperaturePublishAt_ >= MQTT_TEMPERATURE_PUBLISH_INTERVAL_MS) {
     publishTemperature(temperature);
-    lastPublishAt_ = now;
+    lastTemperaturePublishAt_ = now;
   }
 }
