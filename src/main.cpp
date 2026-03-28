@@ -3,6 +3,7 @@
 
 #include "ApiClient.h"
 #include "CommandProcessor.h"
+#include "Ina219Reader.h"
 #include "MqttPublisher.h"
 
 namespace {
@@ -22,6 +23,7 @@ ApiClient apiClient(WIFI_SSID, WIFI_PASSWORD, API_BASE_URL);
 CommandProcessor commandProcessor(apiClient);
 WiFiClient mqttWifiClient;
 MqttPublisher mqttPublisher(mqttWifiClient, MQTT_BROKER_HOST, MQTT_BROKER_PORT, MQTT_TOPIC);
+Ina219Reader ina219Reader;
 
 }  // namespace
 
@@ -31,10 +33,12 @@ void setup() {
 
   apiClient.connectToWiFi();
   mqttPublisher.begin();
+  ina219Reader.begin();
   commandProcessor.printMenu();
 }
 
 void loop() {
   commandProcessor.readSerialCommands();
+  ina219Reader.loop();
   mqttPublisher.loop(STATIC_TEMPERATURE);
 }
