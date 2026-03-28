@@ -70,7 +70,7 @@ void MqttPublisher::publishTemperature(float temperature) {
   }
 }
 
-void MqttPublisher::loop() {
+void MqttPublisher::loop(float temperature) {
   if (!ensureConnected()) {
     return;
   }
@@ -79,7 +79,7 @@ void MqttPublisher::loop() {
 
   const unsigned long now = millis();
   if (lastPublishAt_ == 0 || now - lastPublishAt_ >= MQTT_PUBLISH_INTERVAL_MS) {
-    publishTemperature(25.2f);
+    publishTemperature(temperature);
     lastPublishAt_ = now;
   }
 }

@@ -10,7 +10,7 @@ class MqttPublisher {
   MqttPublisher(WiFiClient &wifiClient, const char *brokerHost, uint16_t brokerPort, const char *topic);
 
   void begin();
-  void loop();
+  void loop(float temperature);
   void publishTemperature(float temperature);
 
  private:
