@@ -1,0 +1,23 @@
+meta {
+  name: CreateTransaction
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{BASE_URL}}:{{PORT}}/transactions
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "user_id": "b46c357d-0aff-4163-a793-32510bbdfa91",
+    "type": "C"
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
