@@ -108,8 +108,8 @@ void ApiClient::deleteUserByRfid(const String &rfid) {
   performRequest("DELETE", String("/users/") + rfid);
 }
 
-void ApiClient::createTransaction(const String &userId, const String &type) {
-  const String body = String("{\"user_id\":\"") + userId + "\",\"type\":\"" + type + "\"}";
+void ApiClient::createTransaction(const String &rfid, const String &type) {
+  const String body = String("{\"rfid\":\"") + rfid + "\",\"type\":\"" + type + "\"}";
   performRequest("POST", "/transactions", body);
 }
 
@@ -119,4 +119,8 @@ void ApiClient::getAllTransactions() {
 
 void ApiClient::getTransactionsByUserRfidHashed(const String &rfidHashed) {
   performRequest("GET", String("/transactions/user-rfid-hashed/") + rfidHashed);
+}
+
+void ApiClient::getTransactionTypes() {
+  performRequest("GET", "/transactions/types");
 }

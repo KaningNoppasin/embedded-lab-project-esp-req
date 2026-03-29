@@ -24,10 +24,11 @@ void setup() {
   apiClient.updateUserAmountByRfid("new-rfid", 100);
   apiClient.deleteUserByRfid("new-rfid");
 
-  apiClient.createTransaction("b46c357d-0aff-4163-a793-32510bbdfa91", "C");
+  apiClient.createTransaction("new-rfid", "C");
   apiClient.getAllTransactions();
   apiClient.getTransactionsByUserRfidHashed(
       "e8eb2684fcf9b65f510429341f52866bf53d45770a6b8a3756925e9f9073e533");
+  apiClient.getTransactionTypes();
 }
 
 void loop() {}

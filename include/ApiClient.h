@@ -12,9 +12,10 @@ class ApiClient {
   void getUserAmountByRfid(const String &rfid);
   void updateUserAmountByRfid(const String &rfid, int amount);
   void deleteUserByRfid(const String &rfid);
-  void createTransaction(const String &userId, const String &type);
+  void createTransaction(const String &rfid, const String &type);
   void getAllTransactions();
   void getTransactionsByUserRfidHashed(const String &rfidHashed);
+  void getTransactionTypes();
 
  private:
   void ensureWiFi();

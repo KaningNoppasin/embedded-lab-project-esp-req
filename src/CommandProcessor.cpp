@@ -13,9 +13,10 @@ void CommandProcessor::printMenu() const {
   Serial.println("  get-user-amount <rfid>");
   Serial.println("  update-user-amount <rfid> <amount>");
   Serial.println("  delete-user <rfid>");
-  Serial.println("  create-transaction <user_id> <type>");
+  Serial.println("  create-transaction <rfid> <type>");
   Serial.println("  get-transactions");
   Serial.println("  get-transactions-by-rfid-hash <rfid_hash>");
+  Serial.println("  get-transaction-types");
   Serial.println();
 }
 
@@ -89,7 +90,7 @@ void CommandProcessor::runCommand(const String &commandLine) {
     }
     apiClient_.deleteUserByRfid(args[1]);
   } else if (command == "create-transaction") {
-    if (!hasRequiredArgs(argCount, 3, F("create-transaction <user_id> <type>"))) {
+    if (!hasRequiredArgs(argCount, 3, F("create-transaction <rfid> <type>"))) {
       return;
     }
     apiClient_.createTransaction(args[1], args[2]);
@@ -100,6 +101,8 @@ void CommandProcessor::runCommand(const String &commandLine) {
       return;
     }
     apiClient_.getTransactionsByUserRfidHashed(args[1]);
+  } else if (command == "get-transaction-types") {
+    apiClient_.getTransactionTypes();
   } else if (command.length() > 0) {
     Serial.print("Unknown command: ");
     Serial.println(command);
