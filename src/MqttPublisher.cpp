@@ -7,20 +7,32 @@ namespace {
 
 constexpr unsigned long MQTT_RETRY_DELAY_MS = 2000;
 constexpr unsigned long MQTT_TEMPERATURE_PUBLISH_INTERVAL_MS = 5000;
+MqttPublisher *g_mqttPublisher = nullptr;
+
+void mqttMessageCallback(char *topic, uint8_t *payload, unsigned int length) {
+  if (g_mqttPublisher != nullptr) {
+    g_mqttPublisher->handleMessage(topic, payload, length);
+  }
+}
 
 }  // namespace
 
 MqttPublisher::MqttPublisher(WiFiClient &wifiClient, const char *brokerHost, uint16_t brokerPort,
-                             const char *temperatureTopic, const char *ina219Topic)
+                             const char *temperatureTopic, const char *ina219Topic,
+                             const char *transactionStatusTopic)
     : mqttClient_(new PubSubClient(wifiClient)),
       brokerHost_(brokerHost),
       brokerPort_(brokerPort),
       temperatureTopic_(temperatureTopic),
       ina219Topic_(ina219Topic),
-      lastTemperaturePublishAt_(0) {}
+      transactionStatusTopic_(transactionStatusTopic),
+      lastTemperaturePublishAt_(0),
+      hasNewTransactionStatus_(false) {}
 
 void MqttPublisher::begin() {
+  g_mqttPublisher = this;
   mqttClient_->setServer(brokerHost_, brokerPort_);
+  mqttClient_->setCallback(mqttMessageCallback);
 }
 
 bool MqttPublisher::ensureConnected() {
@@ -42,6 +54,7 @@ bool MqttPublisher::ensureConnected() {
     const String clientId = String("esp32-client-") + String((uint32_t)ESP.getEfuseMac(), HEX);
     if (mqttClient_->connect(clientId.c_str())) {
       Serial.println("MQTT connected.");
+      subscribeTopics();
       return true;
     }
 
@@ -51,6 +64,67 @@ bool MqttPublisher::ensureConnected() {
   }
 
   return false;
+}
+
+void MqttPublisher::subscribeTopics() {
+  if (mqttClient_->subscribe(transactionStatusTopic_)) {
+    Serial.print("Subscribed to ");
+    Serial.println(transactionStatusTopic_);
+  } else {
+    Serial.print("MQTT subscribe failed for ");
+    Serial.println(transactionStatusTopic_);
+  }
+}
+
+String MqttPublisher::extractJsonString(const String &payload, const char *key) {
+  const String pattern = String("\"") + key + "\":";
+  const int keyPos = payload.indexOf(pattern);
+  if (keyPos < 0) {
+    return "";
+  }
+
+  int valueStart = payload.indexOf('"', keyPos + pattern.length());
+  if (valueStart < 0) {
+    return "";
+  }
+  valueStart++;
+
+  const int valueEnd = payload.indexOf('"', valueStart);
+  if (valueEnd < 0) {
+    return "";
+  }
+
+  return payload.substring(valueStart, valueEnd);
+}
+
+void MqttPublisher::handleMessage(char *topic, uint8_t *payload, unsigned int length) {
+  String message;
+  message.reserve(length);
+  for (unsigned int i = 0; i < length; ++i) {
+    message += static_cast<char>(payload[i]);
+  }
+
+  Serial.print("MQTT message on ");
+  Serial.print(topic);
+  Serial.print(": ");
+  Serial.println(message);
+
+  if (String(topic) != transactionStatusTopic_) {
+    return;
+  }
+
+  const String status = extractJsonString(message, "status");
+  const String publishedAt = extractJsonString(message, "published_at");
+
+  lastTransactionStatus_ = status;
+  lastTransactionPublishedAt_ = publishedAt;
+  hasNewTransactionStatus_ = true;
+
+  Serial.print("Transaction status: ");
+  Serial.println(status.length() > 0 ? status : "unknown");
+  Serial.print("Published at: ");
+  Serial.println(publishedAt.length() > 0 ? publishedAt : "unknown");
+  Serial.println();
 }
 
 void MqttPublisher::publishTemperature(float temperature) {
@@ -103,4 +177,20 @@ void MqttPublisher::loop(float temperature) {
     publishTemperature(temperature);
     lastTemperaturePublishAt_ = now;
   }
+}
+
+const String &MqttPublisher::lastTransactionStatus() const {
+  return lastTransactionStatus_;
+}
+
+const String &MqttPublisher::lastTransactionPublishedAt() const {
+  return lastTransactionPublishedAt_;
+}
+
+bool MqttPublisher::hasNewTransactionStatus() const {
+  return hasNewTransactionStatus_;
+}
+
+void MqttPublisher::clearNewTransactionStatus() {
+  hasNewTransactionStatus_ = false;
 }
