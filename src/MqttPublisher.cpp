@@ -1,5 +1,6 @@
 #include "MqttPublisher.h"
 
+#include <math.h>
 #include <PubSubClient.h>
 #include <WiFi.h>
 
@@ -171,6 +172,10 @@ void MqttPublisher::loop(float temperature) {
   }
 
   mqttClient_->loop();
+
+  if (isnan(temperature)) {
+    return;
+  }
 
   const unsigned long now = millis();
   if (lastTemperaturePublishAt_ == 0 || now - lastTemperaturePublishAt_ >= MQTT_TEMPERATURE_PUBLISH_INTERVAL_MS) {
